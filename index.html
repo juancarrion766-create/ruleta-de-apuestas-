@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Ruleta Virtual — Demo Profesional</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%230078D7'/><text x='50' y='57' font-size='40' text-anchor='middle' fill='white'>R</text></svg>">
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --accent:#00bcd4;
+    --muted:#94a3b8;
+    --glass: rgba(255,255,255,0.03);
+    --success:#16a34a;
+    --danger:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;color:#e6eef8;background:linear-gradient(180deg,var(--bg),#071022 120%);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:32px auto;padding:24px;display:grid;grid-template-columns:1fr 420px;gap:20px;align-items:start}
+  @media (max-width:980px){.wrap{grid-template-columns:1fr; padding:16px}}
+  .card{background:linear-gradient(180deg,var(--card),#07101a);border-radius:14px;padding:18px;box-shadow: 0 6px 30px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.02)}
+  header.main {display:flex;justify-content:space-between;align-items:center;margin:0 0 18px}
+  header.main h1{margin:0;font-size:20px;color:white}
+  header.main small{color:var(--muted)}
+  /* Wheel column */
+  .wheel-area{display:flex;flex-direction:column;gap:14px}
+  .wheel-wrap{display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap}
+  canvas#wheel{width:520px;height:520px;border-radius:50%;background:conic-gradient(rgba(255,255,255,0.02),transparent)}
+  .pointer{
+    width:34px;height:34px;border-radius:6px;background:linear-gradient(180deg,#fff,#cfd8e3);
+    position:relative;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(2,6,23,0.5);
+  }
+  .pointer:after{content:"";position:absolute;left:50%;transform:translateX(-50%);top:-12px;width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:14px solid #efefef;border-radius:2px}
+  .controls{display:flex;flex-direction:column;gap:12px;min-width:240px}
+  .balance{display:flex;align-items:center;justify-content:space-between;padding:12px;border-radius:8px;background:var(--glass);border:1px solid rgba(255,255,255,0.02)}
+  .balance .amt{font-weight:700;font-size:18px;color:#fff}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{padding:8px 12px;border-radius:999px;background:linear-gradient(180deg,#0f2330,#081318);border:1px solid rgba(255,255,255,0.03);cursor:pointer;color:var(--muted)}
+  .chip.active{outline:2px solid var(--accent);color:white}
+  .bets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .bet-btn{padding:10px;border-radius:8px;background:linear-gradient(180deg,#071933,#03202b);border:1px solid rgba(255,255,255,0.02);cursor:pointer;color:var(--muted)}
+  .bet-btn:hover{transform:translateY(-2px)}
+  .bet-summary{margin-top:12px;padding:10px;border-radius:8px;background:linear-gradient(180deg,#041018,#031017);color:var(--muted);font-size:14px}
+  .spin-row{display:flex;gap:10px;align-items:center}
+  .btn{padding:12px 16px;border-radius:10px;border:none;cursor:pointer;font-weight:700}
+  .btn.primary{background:linear-gradient(180deg,var(--accent),#00a3b4);color:#00202a;box-shadow:0 6px 20px rgba(0,188,212,0.12)}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+  .log{margin-top:12px;max-height:220px;overflow:auto;padding:12px;border-radius:8px;background:#02121a;color:var(--muted);font-size:13px}
+  .result-bubble{margin-top:10px;padding:10px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.03),transparent);display:flex;align-items:center;gap:12px}
+  .result-num{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800}
+  .result-text{font-size:15px;color:white}
+  footer.note{grid-column:1/-1;margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+
+  /* small helpers */
+  .muted{color:var(--muted)}
+  .flex{display:flex;gap:8px;align-items:center}
+  .bets-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:12px}
+  .number-tile{padding:8px;border-radius:6px;text-align:center;font-weight:700;cursor:pointer;border:1px solid rgba(255,255,255,0.02);background:linear-gradient(180deg,#021827,#041725);color:var(--muted)}
+  .number-tile.red{background:linear-gradient(180deg,#5b0f0f,#3a0a0a);color:#ffcccb}
+  .number-tile.black{background:linear-gradient(180deg,#0b1116,#071219);color:#cfd8e3}
+  .number-tile.green{background:linear-gradient(180deg,#0b2e2d,#052c2b);color:#b7ffee}
+
+  /* accessibility focus */
+  .chip:focus, .bet-btn:focus, .btn:focus, .number-tile:focus{outline:3px solid rgba(0,188,212,0.22);outline-offset:2px}
+</style>
+</head>
+<body>
+<main class="card" style="max-width:1240px;margin:22px auto;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <div>
+      <h1 style="margin:0;color:white">Ruleta Virtual</h1>
+      <small class="muted">Demo profesional — solo entretenimiento</small>
+    </div>
+    <div style="text-align:right" class="muted">
+      <div>Balance virtual</div>
+      <div style="font-weight:800;color:#fff;font-size:18px" id="balanceHeader">€1000</div>
+    </div>
+  </div>
+
+  <div class="wrap" aria-live="polite">
+    <!-- Left: Wheel + logs -->
+    <section class="card wheel-area" aria-label="Ruleta y control">
+      <div class="wheel-wrap" style="justify-content:center">
+        <div style="display:flex;flex-direction:column;align-items:center">
+          <canvas id="wheel" width="1040" height="1040" role="img" aria-label="Ruleta"></canvas>
+          <div class="pointer" aria-hidden="true" style="margin-top:-440px; transform:translateY(-8px)"><!-- decorative pointer --></div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <div style="min-width:220px">
+          <div class="result-bubble card" id="lastResult" aria-live="polite">
+            <div id="resNum" class="result-num" style="background:#022a2a;color:#aef4f4">—</div>
+            <div class="result-text">
+              <div id="resText">Sin giro</div>
+              <div id="resSub" class="muted" style="font-size:12px">Resultado aparecerá aquí</div>
+            </div>
+          </div>
+        </div>
+        <div style="min-width:260px">
+          <div class="card" style="padding:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="muted">Estado</div>
+              <div id="spinState" class="muted">Listo</div>
+            </div>
+            <div style="margin-top:8px" class="muted">Usá el botón <strong>Girar</strong> o presioná <kbd>Space</kbd></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="log card" id="log" aria-live="polite" style="margin-top:12px">
+        <div style="font-weight:700;color:white">Registro</div>
+        <div id="logLines" style="margin-top:8px;font-size:13px">Juego listo — coloca tus apuestas y pulsa Girar.</div>
+      </div>
+    </section>
+
+    <!-- Right: Controls -->
+    <aside class="card controls" aria-label="Controles de apuesta">
+      <div class="balance" role="status" aria-live="polite">
+        <div>
+          <div class="muted">Mi saldo</div>
+          <div class="amt" id="balance">€1000</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted">Apuesta total</div>
+          <div class="amt" id="totalBet">€0</div>
+        </div>
+      </div>
+
+      <div style="margin-top:8px">
+        <div class="muted" style="font-size:13px">Fichas</div>
+        <div class="chips" id="chipRow" role="radiogroup" aria-label="Seleccionar ficha">
+          <button class="chip" data-value="1" aria-checked="false">€1</button>
+          <button class="chip" data-value="5">€5</button>
+          <button class="chip" data-value="10">€10</button>
+          <button class="chip" data-value="25">€25</button>
+          <button class="chip" data-value="100">€100</button>
+        </div>
+      </div>
+
+      <div style="margin-top:10px">
+        <div class="muted" style="font-size:13px">Apuestas rápidas</div>
+        <div class="bets" id="quickBets">
+          <button class="bet-btn" data-bet="red">Rojo (x2)</button>
+          <button class="bet-btn" data-bet="black">Negro (x2)</button>
+          <button class="bet-btn" data-bet="even">Par (x2)</button>
+          <button class="bet-btn" data-bet="odd">Impar (x2)</button>
+          <button class="bet-btn" data-bet="1to18">1–18 (x2)</button>
+          <button class="bet-btn" data-bet="19to36">19–36 (x2)</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="muted" style="font-size:13px">Tablero de números (clic para apostar)</div>
+        <div class="bets-grid" id="numbersGrid" aria-label="Números de la ruleta">
+          <!-- Tiles inserted by JS -->
+        </div>
+      </div>
+
+      <div class="bet-summary">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="muted">Apuestas activas</div>
+          <div style="font-weight:800;color:white" id="activeCount">0</div>
+        </div>
+        <div style="margin-top:8px;font-size:13px" id="betsList">No hay apuestas</div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:12px" class="spin-row">
+        <button class="btn primary" id="spinBtn">Girar</button>
+        <button class="btn ghost" id="clearBtn">Limpiar</button>
+        <button class="btn ghost" id="resetBtn">Reiniciar saldo</button>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="note">
+    <div>Proyecto demo — ruleta virtual para propósito educativo y entretenimiento. No se maneja dinero real.</div>
+  </footer>
+</main>
+
+<script>
+/* ---------------------------
+   RUEDA: Ruleta Europea (0-36)
+   Implementación: Canvas + física básica de giro
+   Autor: ChatGPT — plantilla profesional
+   --------------------------- */
+
+(() => {
+  // Datos de la ruleta (orden europeo, sentido horario)
+  const ROULETTE_ORDER = [
+    {n:0, color:'green'},
+    {n:32, color:'red'}, {n:15,color:'black'}, {n:19,color:'red'}, {n:4,color:'black'},
+    {n:21,color:'red'},{n:2,color:'black'},{n:25,color:'red'},{n:17,color:'black'},{n:34,color:'red'},
+    {n:6,color:'black'},{n:27,color:'red'},{n:13,color:'black'},{n:36,color:'red'},{n:11,color:'black'},
+    {n:30,color:'red'},{n:8,color:'black'},{n:23,color:'red'},{n:10,color:'black'},{n:5,color:'red'},
+    {n:24,color:'black'},{n:16,color:'red'},{n:33,color:'black'},{n:1,color:'red'},{n:20,color:'black'},
+    {n:14,color:'red'},{n:31,color:'black'},{n:9,color:'red'},{n:22,color:'black'},{n:18,color:'red'},
+    {n:29,color:'black'},{n:7,color:'red'},{n:28,color:'black'},{n:12,color:'red'},{n:35,color:'black'},
+    {n:3,color:'red'},{n:26,color:'black'}
+  ];
+
+  // DOM
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const spinBtn = document.getElementById('spinBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const balanceEl = document.getElementById('balance');
+  const balanceHeader = document.getElementById('balanceHeader');
+  const totalBetEl = document.getElementById('totalBet');
+  const chipRow = document.getElementById('chipRow');
+  const numbersGrid = document.getElementById('numbersGrid');
+  const betsList = document.getElementById('betsList');
+  const activeCount = document.getElementById('activeCount');
+  const logLines = document.getElementById('logLines');
+  const resNum = document.getElementById('resNum');
+  const resText = document.getElementById('resText');
+  const resSub = document.getElementById('resSub');
+  const spinState = document.getElementById('spinState');
+
+  // Estado
+  let balance = 1000;
+  let selectedChip = 10;
+  let bets = []; // {type:'number'|'red'..., value: n or 'red', amount}
+  let spinning = false;
+
+  // Wheel visual params
+  const DPR = window.devicePixelRatio || 1;
+  const WIDTH = canvas.width;
+  const HEIGHT = canvas.height;
+  const CX = WIDTH/2;
+  const CY = HEIGHT/2;
+  const RADIUS = Math.min(WIDTH,HEIGHT)/2 - 40;
+  const SEG_COUNT = ROULETTE_ORDER.length;
+  const SEG_ANGLE = (2*Math.PI)/SEG_COUNT;
+
+  // Physics state
+  let angle = 0; // current rotation (radians)
+  let angularVelocity = 0;
+
+  // Utils
+  const log = (t) => {
+    const now = new Date().toLocaleTimeString();
+    const node = document.createElement('div');
+    node.textContent = `${now} — ${t}`;
+    logLines.prepend(node);
+  };
+
+  // Init UI
+  function updateBalanceUI(){
+    balanceEl.textContent = `€${balance.toFixed(2)}`;
+    balanceHeader.textContent = `€${balance.toFixed(2)}`;
+  }
+  updateBalanceUI();
+
+  // Chips selection
+  chipRow.querySelectorAll('.chip').forEach(btn=>{
+    btn.addEventListener('click', () => {
+      chipRow.querySelectorAll('.chip').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedChip = Number(btn.dataset.value);
+      btn.setAttribute('aria-checked','true');
+    });
+  });
+  // Default active
+  chipRow.querySelector('.chip[data-value="10"]').classList.add('active');
+
+  // Build numbers grid
+  function buildNumbersGrid(){
+    numbersGrid.innerHTML = '';
+    // Order visually: show 0 first, then others in rows (simple layout)
+    // We'll display 0 then 1..36 grid as 12x3 layout
+    const zeroTile = createTile(0,'green');
+    numbersGrid.appendChild(zeroTile);
+    for(let i=1;i<=36;i++){
+      const obj = ROULETTE_ORDER.find(o=>o.n===i);
+      const col = obj ? obj.color : ((i%2===0)?'black':'red');
+      numbersGrid.appendChild(createTile(i,col));
+    }
+  }
+  function createTile(n,color){
+    const btn = document.createElement('button');
+    btn.className = 'number-tile ' + (color === 'green' ? 'green' : (color === 'red' ? 'red' : 'black'));
+    btn.textContent = n;
+    btn.addEventListener('click', () => {
+      placeBet({type:'number', value:n, amount:selectedChip});
+    });
+    btn.setAttribute('aria-label', `Apostar ${selectedChip} en ${n}`);
+    return btn;
+  }
+  buildNumbersGrid();
+
+  // Quick bets
+  document.getElementById('quickBets').querySelectorAll('.bet-btn').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      const bet = b.dataset.bet;
+      placeBet({type:bet, amount:selectedChip});
+    });
+  });
+
+  // Place bet function
+  function placeBet(bet){
+    if(balance < bet.amount){
+      alert('Saldo insuficiente para esa apuesta.');
+      return;
+    }
+    // combine similar bets (same type & value)
+    const key = `${bet.type}:${bet.value ?? ''}`;
+    let existing = bets.find(x => (x.type === bet.type) && (x.value === bet.value));
+    if(existing){
+      existing.amount += bet.amount;
+    } else {
+      bets.push({...bet});
+    }
+    balance -= bet.amount;
+    updateUIAfterBet();
+    log(`Apuesta: ${bet.amount}€ en ${bet.type}${bet.value!==undefined? ' ' + bet.value : ''}`);
+  }
+
+  function updateUIAfterBet(){
+    updateBalanceUI();
+    const total = bets.reduce((s,b)=>s+b.amount,0);
+    totalBetEl.textContent = `€${total.toFixed(2)}`;
+    activeCount.textContent = bets.length;
+    if(bets.length===0) betsList.textContent = 'No hay apuestas';
+    else {
+      betsList.innerHTML = bets.map(b=>{
+        if(b.type === 'number') return `${b.amount}€ → N.º ${b.value}`;
+        const label = labelForBet(b);
+        return `${b.amount}€ → ${label}`;
+      }).join('<br/>');
+    }
+  }
+
+  function labelForBet(b){
+    switch(b.type){
+      case 'red': return 'Rojo';
+      case 'black': return 'Negro';
+      case 'even': return 'Par';
+      case 'odd': return 'Impar';
+      case '1to18': return '1–18';
+      case '19to36': return '19–36';
+      default: return b.type;
+    }
+  }
+
+  // Clear bets
+  clearBtn.addEventListener('click', ()=>{
+    // Refund bets
+    const refund = bets.reduce((s,b)=>s+b.amount,0);
+    balance += refund;
+    bets = [];
+    updateUIAfterBet();
+    log(`Apuestas borradas — se han devuelto €${refund.toFixed(2)}`);
+  });
+
+  // Reset balance
+  resetBtn.addEventListener('click', ()=>{
+    if(confirm('Reiniciar saldo a €1000?')) {
+      balance = 1000;
+      bets = [];
+      updateUIAfterBet();
+      log('Saldo reiniciado a €1000');
+    }
+  });
+
+  // Spin action
+  spinBtn.addEventListener('click', spin);
+  document.addEventListener('keydown', e => {
+    if(e.code === 'Space') { e.preventDefault(); spin(); }
+  });
+
+  function spin(){
+    if(spinning) return;
+    const totalRisk = bets.reduce((s,b)=>s+b.amount,0);
+    if(totalRisk <= 0){
+      alert('Coloca al menos una apuesta antes de girar.');
+      return;
+    }
+    spinning = true;
+    spinState.textContent = 'Girando...';
+    log(`Giro iniciado — total apostado €${totalRisk.toFixed(2)}`);
+
+    // Determine random target sector using weighted uniformity
+    const randSector = Math.floor(Math.random()*SEG_COUNT); // 0..36
+    // Aim angle: we want the chosen sector to land at the pointer at 0 angle.
+    // Angle is rotation of wheel; sector center angle:
+    const targetAngle = - (randSector * SEG_ANGLE + SEG_ANGLE/2); // negative for clockwise mapping
+    // choose random extra spins
+    const extraSpins = 3 + Math.floor(Math.random()*4); // 3..6 full spins
+    const finalAngle = targetAngle - extraSpins * 2 * Math.PI + (Math.random()-0.5)*SEG_ANGLE*0.9;
+
+    // initial velocity and friction settings (tunable)
+    const totalTime = 4500 + Math.random()*1400; // ms total spin duration
+    const start = performance.now();
+    const initialAngle = angle % (2*Math.PI);
+    const delta = finalAngle - initialAngle;
+
+    // animation via easing
+    function easeOutCubic(t){ return 1 - Math.pow(1-t,3); }
+
+    function frame(now){
+      const elapsed = now - start;
+      const t = Math.min(1, elapsed / totalTime);
+      const eased = easeOutCubic(t);
+      angle = initialAngle + delta * eased;
+      draw(); // render
+      if(t < 1){
+        requestAnimationFrame(frame);
+      } else {
+        spinning = false;
+        const landedIndex = getLandedIndex();
+        const landed = ROULETTE_ORDER[landedIndex];
+        announceResult(landed);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Determine which sector is at pointer (pointer at top -> angle =  -PI/2? We built wheel with angle 0 at 3 o'clock; adjust)
+  function getLandedIndex(){
+    // We drew sectors starting at angle 0 (to the right). Pointer is at top; so compute angle at -PI/2
+    const normalized = ((-angle) + Math.PI/2) % (2*Math.PI);
+    let a = normalized;
+    if(a < 0) a += 2*Math.PI;
+    let idx = Math.floor(a / SEG_ANGLE);
+    idx = idx % SEG_COUNT;
+    return idx;
+  }
+
+  function announceResult(landed){
+    const n = landed.n;
+    const color = landed.color;
+    resNum.textContent = n;
+    resNum.style.background = (color==='red'? '#7a1414' : color==='black' ? '#0b1116' : '#054b49');
+    resNum.style.color = (color==='green' ? '#bffbe8' : color==='red' ? '#ffdfe0' : '#cfe9f2');
+    resText.textContent = `${n} — ${color.toUpperCase()}`;
+    resSub.textContent = `Sector índice ${ROULETTE_ORDER.findIndex(x=>x.n===n)}`;
+    spinState.textContent = 'Listo';
+    log(`Resultado: ${n} (${color})`);
+    resolveBets(n, color);
+  }
+
+  function resolveBets(number, color){
+    // Payouts: straight number x35, even payouts x2 (simplified)
+    let payoutTotal = 0;
+    let won = false;
+    bets.forEach(b=>{
+      let win = false;
+      let multiplier = 0;
+      if(b.type === 'number'){
+        if(b.value === number) { win = true; multiplier = 36; } // €1 bet -> returns €36 (35 profit + stake)
+      } else if(b.type === 'red' && color === 'red'){ win = true; multiplier = 2; }
+      else if(b.type === 'black' && color === 'black'){ win = true; multiplier = 2; }
+      else if(b.type === 'even' && number !== 0 && number%2===0){ win = true; multiplier = 2; }
+      else if(b.type === 'odd' && number%2===1){ win = true; multiplier = 2; }
+      else if(b.type === '1to18' && number >=1 && number <=18){ win = true; multiplier = 2; }
+      else if(b.type === '19to36' && number >=19 && number <=36){ win = true; multiplier = 2; }
+      if(win){
+        const ret = b.amount * multiplier;
+        balance += ret;
+        payoutTotal += ret;
+        won = true;
+      }
+    });
+    // Prepare message
+    if(won){
+      log(`GANASTE! Pago total €${payoutTotal.toFixed(2)}`);
+    } else {
+      log('No hubo aciertos. Mejor suerte la próxima.');
+    }
+    // clear bets
+    bets = [];
+    updateUIAfterBet();
+  }
+
+  // DRAWING
+  function draw(){
+    // clear
+    ctx.clearRect(0,0,WIDTH,HEIGHT);
+    // wheel base
+    ctx.save();
+    ctx.translate(CX,CY);
+    ctx.rotate(angle);
+    // draw sectors
+    for(let i=0;i<SEG_COUNT;i++){
+      const seg = ROULETTE_ORDER[i];
+      const start = i * SEG_ANGLE;
+      const end = start + SEG_ANGLE;
+      // fill color
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.arc(0,0,RADIUS,start,end);
+      ctx.closePath();
+      const fill = seg.color === 'green' ? '#056b62' : seg.color === 'red' ? '#b91c1c' : '#0b1116';
+      // sector background
+      ctx.fillStyle = fill;
+      ctx.fill();
+      // inner highlight ring
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.arc(0,0,RADIUS-48,start,end);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fill();
+
+      // number text along arc
+      const mid = (start + end) / 2;
+      ctx.save();
+      ctx.rotate(mid);
+      ctx.translate(RADIUS - 26, 0);
+      ctx.rotate(Math.PI/2);
+      ctx.fillStyle = seg.color === 'black' ? '#dbeafe' : (seg.color === 'red' ? '#fff3f2' : '#dffcf0');
+      ctx.font = 'bold 26px Inter,Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(seg.n.toString(), 0, 0);
+      ctx.restore();
+
+      // small separator line
+      ctx.strokeStyle = 'rgba(255,255,255,0.02)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(start)*(RADIUS-4), Math.sin(start)*(RADIUS-4));
+      ctx.lineTo(Math.cos(start)*(RADIUS-24), Math.sin(start)*(RADIUS-24));
+      ctx.stroke();
+    }
+
+    // center disc
+    ctx.beginPath();
+    ctx.arc(0,0, RADIUS-120, 0, Math.PI*2);
+    ctx.fillStyle = 'linear-gradient(180deg,#071827,#021220)';
+    ctx.fillStyle = '#02171b';
+    ctx.fill();
+
+    // decorative center
+    ctx.beginPath();
+    ctx.arc(0,0, RADIUS-150, 0, Math.PI*2);
+    ctx.fillStyle = '#011216';
+    ctx.fill();
+
+    // draw numbers ring outline
+    ctx.beginPath();
+    ctx.arc(0,0,RADIUS-20,0,Math.PI*2);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.stroke();
+
+    ctx.restore();
+
+    // draw outer rim gradient
+    const grd = ctx.createRadialGradient(CX, CY, RADIUS-20, CX, CY, RADIUS+40);
+    grd.addColorStop(0,'rgba(255,255,255,0.02)');
+    grd.addColorStop(1,'rgba(0,0,0,0.55)');
+    ctx.beginPath();
+    ctx.arc(CX, CY, RADIUS+32, 0, Math.PI*2);
+    ctx.fillStyle = grd;
+    ctx.fill();
+
+    // draw pointer (top)
+    const pW = 22;
+    const pH = 36;
+    ctx.beginPath();
+    ctx.moveTo(CX - pW, CY - RADIUS - 8);
+    ctx.lineTo(CX, CY - RADIUS - pH - 4);
+    ctx.lineTo(CX + pW, CY - RADIUS - 8);
+    ctx.closePath();
+    ctx.fillStyle = '#fff8';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+    ctx.stroke();
+  }
+
+  // initial draw
+  draw();
+
+  // helpers for customization (exposed in window for console tinkering)
+  window.ruleta = {
+    placeBet,
+    getBalance: ()=>balance,
+    setBalance:(v)=>{balance=v;updateBalanceUI()},
+    spin
+  };
+
+  // accessibility: announce via ARIA live
+  const announce = (msg) => {
+    const live = document.createElement('div');
+    live.setAttribute('aria-live','polite');
+    live.style.position='absolute';
+    live.style.left='-9999px';
+    live.textContent = msg;
+    document.body.appendChild(live);
+    setTimeout(()=> document.body.removeChild(live),2000);
+  };
+
+  // small UI polish: disable interact while spinning
+  const setControlsDisabled = (v) => {
+    spinBtn.disabled = v;
+    clearBtn.disabled = v;
+    resetBtn.disabled = v;
+    chipRow.querySelectorAll('button').forEach(b=>b.disabled=v);
+    document.querySelectorAll('.number-tile, .bet-btn').forEach(b=>b.disabled=v);
+    spinBtn.classList.toggle('primary', !v);
+  };
+
+  // wrap spin to set controls state
+  const originalSpin = spin;
+  spinBtn.addEventListener('click', ()=>{ setControlsDisabled(true); });
+  // we override spin() calls to re-enable after animation; but above we already set setControlsDisabled true
+  // adjust spin() above to set spinning back to false and then re-enable: modify announceResult to re-enable controls after resolve
+  const oldAnnounce = announceResult;
+  // To avoid circular issues, we patch announceResult to re-enable controls after small timeout
+  const patchedAnnounce = (landed) => {
+    oldAnnounce(landed);
+    setTimeout(()=>{ setControlsDisabled(false); }, 600);
+  };
+  // Replace reference used internally:
+  announceResult = patchedAnnounce;
+
+  // Make sure UI updates once bets are changed (on load)
+  updateUIAfterBet();
+
+})();
+</script>
+</body>
+</html>
